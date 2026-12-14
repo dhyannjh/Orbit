@@ -6,7 +6,7 @@ import type {
   DeckCategoryMembership,
 } from '../features/decks/model'
 import type { CardReviewEvent, ReviewRating } from '../features/reviews/model'
-import type { CreateCategoryInput, CreateDeckInput, OrbitRepository } from './OrbitRepository'
+import type { CreateCategoryInput, CreateDeckInput, OrbitRepository, UpdateCategoryInput } from './OrbitRepository'
 
 const DATABASE_VERSION = 1
 const DEFAULT_DATABASE_NAME = 'orbit-local'
@@ -205,6 +205,28 @@ export class IndexedDbOrbitRepository implements OrbitRepository {
       throw error
     }
     return category
+  }
+
+  async updateCategory(categoryId: string, input: UpdateCategoryInput): Promise<DeckCategory> {
+    const name = requireText(input.name, 'Category name')
+    try {
+      return await this.withTransaction(['categories'], 'readwrite', async (transaction) => {
+        const store = transaction.objectStore('categories')
+        const existing = await requestResult<DeckCategory | undefined>(store.get(categoryId))
+        if (!existing) throw new Error('Category does not exist.')
+        const updated: DeckCategory = {
+          ...existing,
+          name,
+          normalizedName: normalizeName(name),
+          kind: input.kind,
+        }
+        await requestResult(store.put(updated))
+        return updated
+      })
+    } catch (error) {
+      if (isConstraintError(error)) throw new Error('A category with this name and type already exists in this scope.')
+      throw error
+    }
   }
 
   async deleteCategory(categoryId: string): Promise<void> {

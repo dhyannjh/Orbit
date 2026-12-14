@@ -174,8 +174,8 @@ Design principles:
 - Accessible colour contrast.
 - Smooth but restrained animations.
 - Clear feedback for user interactions.
-- Colours: Simple Colour scheme; #2A2B2A, #706C61, #F8F4E3, #E5446D, #FF8966
-- Keep A The Dark Colors (#2A2B2A, #706C61, #F8F4E3) More prominent for a darker theme.
+- Colour scheme: #800F15 (Dark Wine), #ED1C24 (Racing Red), #FDFFFC (Porcelain), #235789 (Baltic Blue), #132C45 (Deep Space Blue), and #020100 (Black).
+- Use #FDFFFC for light surfaces, #020100 and #132C45 for primary contrast, #235789 for secondary accents, and #ED1C24 or #800F15 sparingly for emphasis.
 
 Avoid:
 - Excessive gradients.

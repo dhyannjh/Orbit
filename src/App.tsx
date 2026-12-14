@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { FlashCard, type FlashCardContent } from './features/flashcards/FlashCard'
-import type { Deck } from './features/decks/model'
+import type { Deck, DeckCategory, DeckCategoryKind } from './features/decks/model'
 import { IndexedDbOrbitRepository } from './storage/IndexedDbOrbitRepository'
 
 function App() {
   const repository = useMemo(() => new IndexedDbOrbitRepository(), [])
   const [decks, setDecks] = useState<Deck[]>([])
+  const [categories, setCategories] = useState<DeckCategory[]>([])
+  const [deckCategories, setDeckCategories] = useState<Record<string, DeckCategory[]>>({})
+  const [assignedCategories, setAssignedCategories] = useState<DeckCategory[]>([])
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null)
   const [cards, setCards] = useState<FlashCard[]>([])
   const [loading, setLoading] = useState(true)
@@ -21,6 +24,14 @@ function App() {
   const [cardAnswer, setCardAnswer] = useState('')
   const [sharingCardId, setSharingCardId] = useState<string | null>(null)
   const [targetDeckId, setTargetDeckId] = useState('')
+  const [search, setSearch] = useState('')
+  const [categoryFilterId, setCategoryFilterId] = useState('')
+  const [categoryPanelOpen, setCategoryPanelOpen] = useState(false)
+  const [categoryName, setCategoryName] = useState('')
+  const [categoryKind, setCategoryKind] = useState<DeckCategoryKind>('subject')
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null)
+  const [deckSettingsOpen, setDeckSettingsOpen] = useState(false)
+  const [nextParentDeckId, setNextParentDeckId] = useState('')
 
   const selectedDeck = decks.find((deck) => deck.id === selectedDeckId) ?? null
 
@@ -58,6 +69,41 @@ function App() {
       })
     return () => { active = false }
   }, [repository])
+
+  useEffect(() => {
+    let active = true
+    repository.listCategories()
+      .then((result) => { if (active) setCategories(result) })
+      .catch((reason: unknown) => { if (active) setError(messageFrom(reason)) })
+    return () => { active = false }
+  }, [repository])
+
+  useEffect(() => {
+    let active = true
+    if (!selectedDeckId) {
+      setAssignedCategories([])
+      return () => { active = false }
+    }
+    repository.listCategoriesForDeck(selectedDeckId)
+      .then((result) => { if (active) setAssignedCategories(result) })
+      .catch((reason: unknown) => { if (active) setError(messageFrom(reason)) })
+    return () => { active = false }
+  }, [repository, selectedDeckId, categories])
+
+  useEffect(() => {
+    let active = true
+    Promise.all(decks.map(async (deck) => [deck.id, await repository.listCategoriesForDeck(deck.id)] as const))
+      .then((entries) => { if (active) setDeckCategories(Object.fromEntries(entries)) })
+      .catch((reason: unknown) => { if (active) setError(messageFrom(reason)) })
+    return () => { active = false }
+  }, [repository, decks, categories])
+
+  const deckSearchResults = decks.filter((deck) => {
+    const matchesCategoryFilter = !categoryFilterId || deckCategories[deck.id]?.some((category) => category.id === categoryFilterId)
+    const categoryText = (deckCategories[deck.id] ?? []).map((category) => category.name).join(' ')
+    const matchesSearch = !search.trim() || `${deck.name} ${categoryText}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+    return matchesCategoryFilter && matchesSearch
+  }).sort((left, right) => left.name.localeCompare(right.name))
 
   useEffect(() => {
     let active = true
@@ -132,6 +178,95 @@ function App() {
     }
   }
 
+  async function saveCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedDeckId) return
+    setError('')
+    try {
+      if (editingCategoryId) {
+        await repository.updateCategory(editingCategoryId, { name: categoryName, kind: categoryKind })
+        setNotice('Category updated across every deck using it.')
+      } else {
+        const category = await repository.createCategory({ name: categoryName, kind: categoryKind, scope: 'personal' })
+        await repository.assignCategoryToDeck(category.id, selectedDeckId)
+        setNotice('Category created and added to this deck.')
+      }
+      setCategories(await repository.listCategories())
+      setCategoryName('')
+      setEditingCategoryId(null)
+    } catch (reason) {
+      setError(messageFrom(reason))
+    }
+  }
+
+  async function moveSelectedDeck(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedDeckId) return
+    setError('')
+    try {
+      await repository.moveDeck(selectedDeckId, nextParentDeckId || null)
+      await refreshDecks(selectedDeckId)
+      setDeckSettingsOpen(false)
+      setNotice('Deck moved. Its cards and subdecks remain connected.')
+    } catch (reason) {
+      setError(messageFrom(reason))
+    }
+  }
+
+  async function deleteSelectedDeck() {
+    if (!selectedDeck) return
+    const confirmed = window.confirm(`Delete “${selectedDeck.name}”? Cards will remain in any other decks, but this deck’s memberships and category links will be removed.`)
+    if (!confirmed) return
+    setError('')
+    try {
+      await repository.deleteDeck(selectedDeck.id)
+      await refreshDecks(null)
+      setDeckSettingsOpen(false)
+      setNotice(`Deleted “${selectedDeck.name}”. Cards in other decks were kept.`)
+    } catch (reason) {
+      setError(messageFrom(reason))
+    }
+  }
+
+  function descendantDeckIds(deckId: string): Set<string> {
+    const result = new Set<string>()
+    const pending = [deckId]
+    while (pending.length) {
+      const parentId = pending.pop()!
+      for (const child of decks.filter((deck) => deck.parentDeckId === parentId)) {
+        if (!result.has(child.id)) {
+          result.add(child.id)
+          pending.push(child.id)
+        }
+      }
+    }
+    return result
+  }
+
+  async function toggleCategory(category: DeckCategory, checked: boolean) {
+    if (!selectedDeckId) return
+    setError('')
+    try {
+      if (checked) await repository.assignCategoryToDeck(category.id, selectedDeckId)
+      else await repository.removeCategoryFromDeck(category.id, selectedDeckId)
+      setAssignedCategories(await repository.listCategoriesForDeck(selectedDeckId))
+      setDeckCategories((current) => ({
+        ...current,
+        [selectedDeckId]: checked
+          ? [...(current[selectedDeckId] ?? []).filter((item) => item.id !== category.id), category]
+          : (current[selectedDeckId] ?? []).filter((item) => item.id !== category.id),
+      }))
+    } catch (reason) {
+      setError(messageFrom(reason))
+    }
+  }
+
+  function editCategory(category: DeckCategory) {
+    setEditingCategoryId(category.id)
+    setCategoryName(category.name)
+    setCategoryKind(category.kind)
+  }
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -144,9 +279,20 @@ function App() {
           <span>Your decks</span>
           <button className="icon-button" onClick={() => openNewDeck(null)} aria-label="Create a top-level deck">＋</button>
         </div>
+        <div className="deck-search-controls">
+          <label className="sr-only" htmlFor="deck-search">Search decks and categories</label>
+          <input id="deck-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search decks or categories" />
+          <label className="sr-only" htmlFor="category-filter">Filter by category</label>
+          <select id="category-filter" value={categoryFilterId} onChange={(event) => setCategoryFilterId(event.target.value)}>
+            <option value="">All categories</option>
+            {categories.map((category) => <option value={category.id} key={category.id}>{category.name} · {category.kind}</option>)}
+          </select>
+        </div>
         <div className="deck-tree">
           {loading ? <p className="muted">Loading decks…</p> : decks.length === 0 ? (
             <p className="muted tree-empty">Create a deck to get started.</p>
+          ) : search.trim() || categoryFilterId ? (
+            deckSearchResults.length ? <ul className="search-results">{deckSearchResults.map((deck) => <li key={deck.id}><button className={`search-result${deck.id === selectedDeckId ? ' selected' : ''}`} onClick={() => setSelectedDeckId(deck.id)}><strong>{deck.name}</strong><small>{deckPath(deck, decks)}</small><small>{(deckCategories[deck.id] ?? []).map((category) => category.name).join(' · ')}</small></button></li>)}</ul> : <p className="muted tree-empty">No matching decks.</p>
           ) : <DeckTree decks={decks} selectedDeckId={selectedDeckId} onSelect={setSelectedDeckId} />}
         </div>
         <button className="sidebar-create" onClick={() => openNewDeck(null)}>＋ <span>New top-level deck</span></button>
@@ -171,6 +317,7 @@ function App() {
               <p className="subtitle">{selectedDeck ? 'Cards in this deck and its subdecks.' : 'Create your first deck, then add a card to begin.'}</p>
             </div>
             <div className="heading-actions">
+              {selectedDeck && <button className="button button-quiet" onClick={() => { setNextParentDeckId(selectedDeck.parentDeckId ?? ''); setDeckSettingsOpen((open) => !open) }}>Manage deck</button>}
               {selectedDeck && <button className="button button-secondary" onClick={() => openNewDeck(selectedDeck.id)}>＋ Subdeck</button>}
               <button className="button button-primary" onClick={() => openCardEditor()} disabled={!selectedDeck}>＋ New card</button>
             </div>
@@ -179,10 +326,41 @@ function App() {
           {error && <div className="message message-error" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss error">×</button></div>}
           {notice && <div className="message message-success" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification">×</button></div>}
 
+          {selectedDeck && <section className="category-section">
+            <div className="category-heading"><span>Categories</span><button className="text-action" onClick={() => setCategoryPanelOpen((open) => !open)}>{categoryPanelOpen ? 'Close' : 'Manage'}</button></div>
+            <div className="category-chips">{assignedCategories.length ? assignedCategories.map((category) => <button key={category.id} className="category-chip" onClick={() => setCategoryFilterId(category.id)} title={`Filter decks by ${category.name}`}>{category.name}<small>{category.kind}</small></button>) : <span className="muted">No categories assigned</span>}</div>
+            {categoryPanelOpen && <div className="category-manager">
+              <form className="category-form" onSubmit={saveCategory}>
+                <strong>{editingCategoryId ? 'Edit category' : 'Create a personal category'}</strong>
+                <input value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="Category name" aria-label="Category name" required maxLength={80} />
+                <select value={categoryKind} onChange={(event) => setCategoryKind(event.target.value as DeckCategoryKind)} aria-label="Category type">
+                  <option value="subject">Subject</option><option value="grade">Grade</option><option value="exam">Exam</option><option value="audience">Audience</option><option value="topic">Topic</option><option value="custom">Custom</option>
+                </select>
+                <button className="button button-primary button-small" type="submit">{editingCategoryId ? 'Save category' : 'Create & assign'}</button>
+                {editingCategoryId && <button type="button" className="text-action" onClick={() => { setEditingCategoryId(null); setCategoryName('') }}>Cancel edit</button>}
+              </form>
+              <div className="category-options"><p>Use a category again on any deck. Editing its name or type updates it everywhere.</p>
+                {categories.map((category) => <div className="category-option" key={category.id}>
+                  <label><input type="checkbox" checked={assignedCategories.some((item) => item.id === category.id)} onChange={(event) => void toggleCategory(category, event.target.checked)} /><span>{category.name}<small>{category.kind} · {category.scope}</small></span></label>
+                  <button className="text-action" onClick={() => editCategory(category)}>Edit</button>
+                </div>)}
+              </div>
+            </div>}
+          </section>}
+
           {showDeckForm && <form className="inline-form deck-form" onSubmit={createDeck}>
             <div className="form-copy"><strong>{deckParentId ? 'Create a subdeck' : 'Create a top-level deck'}</strong><span>{deckParentId ? `Inside ${decks.find((deck) => deck.id === deckParentId)?.name ?? 'selected deck'}` : 'This deck will sit at the top of your library.'}</span></div>
             <input autoFocus value={deckName} onChange={(event) => setDeckName(event.target.value)} placeholder="Deck name" aria-label="Deck name" required maxLength={80} />
             <div className="form-actions"><button type="button" className="button button-quiet" onClick={() => setShowDeckForm(false)}>Cancel</button><button className="button button-primary" type="submit">Create deck</button></div>
+          </form>}
+
+          {deckSettingsOpen && selectedDeck && <form className="inline-form deck-settings" onSubmit={moveSelectedDeck}>
+            <div className="form-copy"><strong>Move “{selectedDeck.name}”</strong><span>Choose a new parent. The deck cannot be moved into its own subdeck.</span></div>
+            <select aria-label="New parent deck" value={nextParentDeckId} onChange={(event) => setNextParentDeckId(event.target.value)}>
+              <option value="">Top level</option>
+              {decks.filter((deck) => deck.id !== selectedDeck.id && !descendantDeckIds(selectedDeck.id).has(deck.id)).map((deck) => <option value={deck.id} key={deck.id}>{deckPath(deck, decks)}</option>)}
+            </select>
+            <div className="form-actions"><button type="button" className="button button-quiet" onClick={() => setDeckSettingsOpen(false)}>Cancel</button><button className="button button-primary" type="submit">Move</button><button type="button" className="button button-danger" onClick={() => void deleteSelectedDeck()}>Delete deck</button></div>
           </form>}
 
           {!selectedDeck && !loading ? <section className="empty-state">

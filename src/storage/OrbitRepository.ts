@@ -18,6 +18,8 @@ export interface CreateCategoryInput {
   scope: DeckCategoryScope
 }
 
+export type UpdateCategoryInput = Omit<CreateCategoryInput, 'scope'>
+
 /** Storage boundary for local or future remote implementations. */
 export interface OrbitRepository {
   createDeck(input: CreateDeckInput): Promise<Deck>
@@ -35,6 +37,7 @@ export interface OrbitRepository {
   listCardsInDeck(deckId: string, includeSubdecks?: boolean): Promise<FlashCard[]>
 
   createCategory(input: CreateCategoryInput): Promise<DeckCategory>
+  updateCategory(categoryId: string, input: UpdateCategoryInput): Promise<DeckCategory>
   deleteCategory(categoryId: string): Promise<void>
   assignCategoryToDeck(categoryId: string, deckId: string): Promise<void>
   removeCategoryFromDeck(categoryId: string, deckId: string): Promise<void>
