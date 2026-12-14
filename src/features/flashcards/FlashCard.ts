@@ -7,7 +7,6 @@ export interface FlashCardContent {
 /** JSON-safe shape used when cards are persisted or transferred. */
 export interface FlashCardData {
   id: string
-  deckId: string
   type: 'basic'
   content: FlashCardContent
   createdAt: string
@@ -15,7 +14,6 @@ export interface FlashCardData {
 }
 
 export interface CreateFlashCardInput {
-  deckId: string
   content: FlashCardContent
 }
 
@@ -25,7 +23,6 @@ export interface CreateFlashCardInput {
  */
 export class FlashCard {
   readonly id: string
-  readonly deckId: string
   readonly type = 'basic' as const
   readonly createdAt: string
 
@@ -34,7 +31,6 @@ export class FlashCard {
 
   private constructor(data: FlashCardData) {
     this.id = requireText(data.id, 'Card ID')
-    this.deckId = requireText(data.deckId, 'Deck ID')
     this._content = validateContent(data.content)
     this.createdAt = requireDate(data.createdAt, 'Created date')
     this._updatedAt = requireDate(data.updatedAt, 'Updated date')
@@ -45,7 +41,6 @@ export class FlashCard {
 
     return new FlashCard({
       id: crypto.randomUUID(),
-      deckId: input.deckId,
       type: 'basic',
       content: input.content,
       createdAt: now,
@@ -73,7 +68,6 @@ export class FlashCard {
   toData(): FlashCardData {
     return {
       id: this.id,
-      deckId: this.deckId,
       type: this.type,
       content: { ...this._content },
       createdAt: this.createdAt,
