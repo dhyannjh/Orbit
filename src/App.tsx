@@ -23,6 +23,8 @@ function App() {
   const [cardEditorOpen, setCardEditorOpen] = useState(false)
   const [cardPrompt, setCardPrompt] = useState('')
   const [cardAnswer, setCardAnswer] = useState('')
+  const [viewingCardIndex, setViewingCardIndex] = useState<number | null>(null)
+  const [viewerFlipped, setViewerFlipped] = useState(false)
   const [sharingCardId, setSharingCardId] = useState<string | null>(null)
   const [targetDeckId, setTargetDeckId] = useState('')
   const [search, setSearch] = useState('')
@@ -36,6 +38,30 @@ function App() {
   const periodicTableSeedStarted = useRef(false)
 
   const selectedDeck = decks.find((deck) => deck.id === selectedDeckId) ?? null
+  const viewingCard = viewingCardIndex === null ? null : cards[viewingCardIndex] ?? null
+
+  useEffect(() => {
+    setViewingCardIndex(null)
+    setViewerFlipped(false)
+  }, [selectedDeckId])
+
+  useEffect(() => {
+    if (!viewingCard) return
+    function handleViewerKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setViewingCardIndex(null)
+      if (event.key === 'ArrowLeft') { setViewingCardIndex((current) => current === null ? null : Math.max(0, current - 1)); setViewerFlipped(false) }
+      if (event.key === 'ArrowRight') { setViewingCardIndex((current) => current === null ? null : Math.min(cards.length - 1, current + 1)); setViewerFlipped(false) }
+      if (event.key === ' ' || event.key === 'Enter') {
+        const target = event.target as HTMLElement
+        if (target.tagName !== 'BUTTON') {
+          event.preventDefault()
+          setViewerFlipped((flipped) => !flipped)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleViewerKey)
+    return () => window.removeEventListener('keydown', handleViewerKey)
+  }, [viewingCard, cards.length])
 
   const refreshDecks = useCallback(async (preferredDeckId?: string | null) => {
     const result = await repository.listDecks()
@@ -409,8 +435,11 @@ function App() {
             <div className="list-toolbar"><span>{cards.length} {cards.length === 1 ? 'card' : 'cards'} <span className="toolbar-dot">·</span> includes subdecks</span><span className="keyboard-hint">Content is shared wherever a card appears</span></div>
             <div className="card-list">
               {cards.map((card, index) => <article className="flashcard-row" key={card.id}>
-                <div className="card-index">{String(index + 1).padStart(2, '0')}</div>
-                <div className="card-copy"><p className="card-prompt">{card.content.prompt}</p><p className="card-answer">{card.content.answer}</p></div>
+                <button className="card-open" onClick={() => { setViewingCardIndex(index); setViewerFlipped(false) }} aria-label={`View card ${index + 1}: ${card.content.prompt}`}>
+                  <span className="card-index">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="card-prompt">{card.content.prompt}</span>
+                  <span className="card-view-hint">Open card</span>
+                </button>
                 <div className="card-actions">
                   <button className="text-action" onClick={() => openCardEditor(card)}>Edit</button>
                   <button className="text-action share-action" onClick={() => { setSharingCardId(sharingCardId === card.id ? null : card.id); setTargetDeckId('') }}>Add to deck</button>
@@ -437,6 +466,19 @@ function App() {
           <p className="modal-footnote">This card has one shared identity across every deck it belongs to.</p>
           <div className="form-actions"><button type="button" className="button button-quiet" onClick={() => setCardEditorOpen(false)}>Cancel</button><button className="button button-primary" type="submit">{editingCard ? 'Save changes' : 'Create card'}</button></div>
         </form>
+      </div>}
+
+      {viewingCard && viewingCardIndex !== null && <div className="viewer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewingCardIndex(null) }}>
+        <section className="card-viewer" role="dialog" aria-modal="true" aria-label={`Card ${viewingCardIndex + 1} in ${selectedDeck?.name ?? 'deck'}`}>
+          <header className="viewer-header"><div><span className="viewer-deck">{selectedDeck?.name}</span><span className="viewer-count">Card {viewingCardIndex + 1} of {cards.length}</span></div><button className="viewer-close" onClick={() => setViewingCardIndex(null)} aria-label="Close card viewer">×</button></header>
+          <button className={`viewer-flip${viewerFlipped ? ' is-flipped' : ''}`} onClick={() => setViewerFlipped((flipped) => !flipped)} aria-label={viewerFlipped ? 'Show question' : 'Reveal answer'}>
+            <span className="viewer-flip-inner">
+              <span className="viewer-face viewer-front" aria-hidden={viewerFlipped}><span className="viewer-face-label">QUESTION</span><span className="viewer-face-content">{viewingCard.content.prompt}</span><span className="viewer-face-hint">Click to reveal answer</span></span>
+              <span className="viewer-face viewer-back" aria-hidden={!viewerFlipped}><span className="viewer-face-label">ANSWER</span><span className="viewer-face-content">{viewingCard.content.answer}</span><span className="viewer-face-hint">Click to show question</span></span>
+            </span>
+          </button>
+          <footer className="viewer-footer"><button className="button button-secondary" onClick={() => { setViewingCardIndex((index) => Math.max(0, (index ?? 0) - 1)); setViewerFlipped(false) }} disabled={viewingCardIndex === 0}>Previous</button><button className="button button-quiet" onClick={() => { setViewingCardIndex(null); openCardEditor(viewingCard) }}>Edit card</button><button className="button button-secondary" onClick={() => { setViewingCardIndex((index) => Math.min(cards.length - 1, (index ?? 0) + 1)); setViewerFlipped(false) }} disabled={viewingCardIndex >= cards.length - 1}>Next</button></footer>
+        </section>
       </div>}
     </div>
   )

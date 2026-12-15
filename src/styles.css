@@ -316,3 +316,34 @@ button:focus-visible { outline: 2px solid #FFCB47; }
 .editor-modal { background: #0D0F15; border: 1px solid #A37C40; }
 .modal-heading h2 { color: #D6C3C9; }
 .category-form strong, .form-copy strong { color: #D6C3C9; }
+
+.card-open { display: flex; flex: 1; flex-direction: column; gap: 14px; width: 100%; padding: 0; border: 0; background: transparent; color: #07090F; text-align: left; }
+.card-open:focus-visible { outline: 3px solid #98473E; outline-offset: 4px; border-radius: 6px; }
+.card-open .card-prompt { display: block; }
+.card-view-hint { margin-top: auto; color: #07090F; font-size: 13px; text-decoration: underline; text-decoration-color: #98473E; text-underline-offset: 4px; }
+.viewer-backdrop { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 20px; background: #07090F; }
+.card-viewer { width: min(100%, 720px); padding: 18px; border: 1px solid #A37C40; border-radius: 18px; background: #0D0F15; }
+.viewer-header, .viewer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.viewer-header { padding: 2px 4px 16px; color: #D6C3C9; }
+.viewer-header > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.viewer-deck { font-size: 16px; font-weight: 700; }
+.viewer-count { color: #B49082; font-size: 14px; }
+.viewer-close { width: 40px; height: 40px; border: 0; border-radius: 10px; background: #98473E; color: #D6C3C9; font-size: 26px; }
+.viewer-flip { display: block; width: 100%; height: min(55vh, 390px); min-height: 270px; padding: 0; perspective: 1200px; border: 0; border-radius: 14px; background: transparent; text-align: left; }
+.viewer-flip-inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .42s ease; }
+.viewer-flip.is-flipped .viewer-flip-inner { transform: rotateY(180deg); }
+.viewer-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 20px; padding: clamp(24px, 6vw, 56px); border: 2px solid #A37C40; border-radius: 14px; background: #B49082; color: #07090F; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.viewer-back { transform: rotateY(180deg); background: #D6C3C9; border-color: #98473E; }
+.viewer-face-label { color: #07090F; font-size: 13px; font-weight: 800; letter-spacing: .08em; }
+.viewer-face-content { color: #07090F; font-size: clamp(22px, 4vw, 32px); font-weight: 650; line-height: 1.45; white-space: pre-wrap; }
+.viewer-face-hint { color: #07090F; font-size: 14px; }
+.viewer-footer { padding: 16px 4px 2px; }
+.viewer-footer .button:disabled { opacity: .5; }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-flip-inner { transition: none; }
+}
+@media (max-width: 480px) {
+  .card-viewer { padding: 12px; }
+  .viewer-footer { gap: 6px; }
+  .viewer-footer .button { padding: 9px; }
+}
