@@ -174,8 +174,8 @@ Design principles:
 - Accessible colour contrast.
 - Smooth but restrained animations.
 - Clear feedback for user interactions.
-- Colour scheme: #800F15 (Dark Wine), #ED1C24 (Racing Red), #FDFFFC (Porcelain), #235789 (Baltic Blue), #132C45 (Deep Space Blue), and #020100 (Black).
-- Use #FDFFFC for light surfaces, #020100 and #132C45 for primary contrast, #235789 for secondary accents, and #ED1C24 or #800F15 sparingly for emphasis.
+- Colour palette: #D6C3C9, #B49082, #98473E, #A37C40, #07090F, and #0D0F15.
+- Keep the application background dark using #07090F and #0D0F15. Use #D6C3C9 for readable light surfaces and text, #B49082 for secondary text and detail, #98473E and #A37C40 for distinct accents, and distribute palette colours across the interface while maintaining strong text contrast. Do not introduce colours outside this palette.
 
 Avoid:
 - Excessive gradients.

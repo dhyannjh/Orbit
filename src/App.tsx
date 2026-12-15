@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { FlashCard, type FlashCardContent } from './features/flashcards/FlashCard'
 import type { Deck, DeckCategory, DeckCategoryKind } from './features/decks/model'
+import { PERIODIC_TABLE_GRADE_NINE_CARDS, PERIODIC_TABLE_GRADE_NINE_DECK } from './features/decks/periodicTableGradeNine'
 import { IndexedDbOrbitRepository } from './storage/IndexedDbOrbitRepository'
 
 function App() {
@@ -32,6 +33,7 @@ function App() {
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null)
   const [deckSettingsOpen, setDeckSettingsOpen] = useState(false)
   const [nextParentDeckId, setNextParentDeckId] = useState('')
+  const periodicTableSeedStarted = useRef(false)
 
   const selectedDeck = decks.find((deck) => deck.id === selectedDeckId) ?? null
 
@@ -69,6 +71,35 @@ function App() {
       })
     return () => { active = false }
   }, [repository])
+
+  useEffect(() => {
+    const targetDeck = decks.find((deck) => deck.name.trim().toLocaleLowerCase() === PERIODIC_TABLE_GRADE_NINE_DECK.toLocaleLowerCase())
+    if (!targetDeck || periodicTableSeedStarted.current) return
+    const targetDeckId = targetDeck.id
+    const targetDeckName = targetDeck.name
+    periodicTableSeedStarted.current = true
+    let active = true
+    async function seedDeck() {
+      try {
+        const existing = await repository.listCardsInDeck(targetDeckId, false)
+        const prompts = new Set(existing.map((card) => card.content.prompt.trim().toLocaleLowerCase()))
+        let added = 0
+        for (const [prompt, answer] of PERIODIC_TABLE_GRADE_NINE_CARDS) {
+          if (prompts.has(prompt.toLocaleLowerCase())) continue
+          const card = FlashCard.create({ content: { prompt, answer } })
+          await repository.saveCard(card)
+          await repository.addCardToDeck(card.id, targetDeckId)
+          prompts.add(prompt.toLocaleLowerCase())
+          added += 1
+        }
+        if (active && added) setNotice(`Added ${added} periodic table study cards to “${targetDeckName}”.`)
+      } catch (reason) {
+        if (active) setError(messageFrom(reason))
+      }
+    }
+    void seedDeck()
+    return () => { active = false }
+  }, [repository, decks])
 
   useEffect(() => {
     let active = true
@@ -116,6 +147,7 @@ function App() {
       .catch((reason: unknown) => { if (active) setError(messageFrom(reason)) })
     return () => { active = false }
   }, [repository, selectedDeckId])
+
 
   async function createDeck(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
