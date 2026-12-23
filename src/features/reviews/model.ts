@@ -6,4 +6,5 @@ export interface CardReviewEvent {
   cardId: string
   rating: ReviewRating
   reviewedAt: string
+  nextReviewAt?: string
 }

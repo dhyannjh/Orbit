@@ -6,6 +6,7 @@ import type {
   DeckCategoryMembership,
 } from '../features/decks/model'
 import type { CardReviewEvent, ReviewRating } from '../features/reviews/model'
+import { scheduleFromReviews } from '../features/reviews/scheduler'
 import type { CreateCategoryInput, CreateDeckInput, OrbitRepository, UpdateCategoryInput } from './OrbitRepository'
 
 const DATABASE_VERSION = 1
@@ -283,7 +284,10 @@ export class IndexedDbOrbitRepository implements OrbitRepository {
     await this.withTransaction(['flashCards', 'reviewEvents'], 'readwrite', async (transaction) => {
       const card = await requestResult(transaction.objectStore('flashCards').get(cardId))
       if (!card) throw new Error('Flashcard does not exist.')
-      transaction.objectStore('reviewEvents').add(event)
+      const reviews = transaction.objectStore('reviewEvents')
+      const history = await requestResult<CardReviewEvent[]>(reviews.index('cardId').getAll(cardId))
+      event.nextReviewAt = scheduleFromReviews([...history, event]).dueAt ?? undefined
+      reviews.add(event)
     })
     return event
   }

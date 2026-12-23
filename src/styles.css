@@ -347,3 +347,13 @@ button:focus-visible { outline: 2px solid #FFCB47; }
   .viewer-footer { gap: 6px; }
   .viewer-footer .button { padding: 9px; }
 }
+
+.shuffle-progress { height: 5px; margin: 0 0 16px; border-radius: 99px; overflow: hidden; background: #07090F; }
+.shuffle-progress span { display: block; height: 100%; background: #A37C40; }
+.shuffle-ratings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.shuffle-ratings .button { min-height: 48px; }
+.shuffle-finished { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; text-align: center; color: #D6C3C9; }
+.shuffle-finished p, .shuffle-finished h2 { margin: 0; }
+@media (max-width: 600px) {
+  .shuffle-ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -4,6 +4,7 @@ import { FlashCard, type FlashCardContent } from './features/flashcards/FlashCar
 import type { Deck, DeckCategory, DeckCategoryKind } from './features/decks/model'
 import { PERIODIC_TABLE_GRADE_NINE_CARDS, PERIODIC_TABLE_GRADE_NINE_DECK } from './features/decks/periodicTableGradeNine'
 import { IndexedDbOrbitRepository } from './storage/IndexedDbOrbitRepository'
+import { ShuffleCards } from './features/reviews/ShuffleCards'
 
 function App() {
   const repository = useMemo(() => new IndexedDbOrbitRepository(), [])
@@ -25,6 +26,7 @@ function App() {
   const [cardAnswer, setCardAnswer] = useState('')
   const [viewingCardIndex, setViewingCardIndex] = useState<number | null>(null)
   const [viewerFlipped, setViewerFlipped] = useState(false)
+  const [shuffling, setShuffling] = useState(false)
   const [sharingCardId, setSharingCardId] = useState<string | null>(null)
   const [targetDeckId, setTargetDeckId] = useState('')
   const [search, setSearch] = useState('')
@@ -43,6 +45,7 @@ function App() {
   useEffect(() => {
     setViewingCardIndex(null)
     setViewerFlipped(false)
+    setShuffling(false)
   }, [selectedDeckId])
 
   useEffect(() => {
@@ -377,6 +380,7 @@ function App() {
             <div className="heading-actions">
               {selectedDeck && <button className="button button-quiet" onClick={() => { setNextParentDeckId(selectedDeck.parentDeckId ?? ''); setDeckSettingsOpen((open) => !open) }}>Manage deck</button>}
               {selectedDeck && <button className="button button-secondary" onClick={() => openNewDeck(selectedDeck.id)}>＋ Subdeck</button>}
+              {selectedDeck && cards.length > 0 && <button className="button button-secondary" onClick={() => setShuffling(true)}>Shuffle cards</button>}
               <button className="button button-primary" onClick={() => openCardEditor()} disabled={!selectedDeck}>＋ New card</button>
             </div>
           </div>
@@ -480,6 +484,7 @@ function App() {
           <footer className="viewer-footer"><button className="button button-secondary" onClick={() => { setViewingCardIndex((index) => Math.max(0, (index ?? 0) - 1)); setViewerFlipped(false) }} disabled={viewingCardIndex === 0}>Previous</button><button className="button button-quiet" onClick={() => { setViewingCardIndex(null); openCardEditor(viewingCard) }}>Edit card</button><button className="button button-secondary" onClick={() => { setViewingCardIndex((index) => Math.min(cards.length - 1, (index ?? 0) + 1)); setViewerFlipped(false) }} disabled={viewingCardIndex >= cards.length - 1}>Next</button></footer>
         </section>
       </div>}
+      {shuffling && selectedDeck && <ShuffleCards cards={cards} deckName={selectedDeck.name} repository={repository} onClose={() => setShuffling(false)} />}
     </div>
   )
 }
