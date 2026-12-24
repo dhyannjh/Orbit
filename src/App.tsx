@@ -5,6 +5,8 @@ import type { Deck, DeckCategory, DeckCategoryKind } from './features/decks/mode
 import { PERIODIC_TABLE_GRADE_NINE_CARDS, PERIODIC_TABLE_GRADE_NINE_DECK } from './features/decks/periodicTableGradeNine'
 import { IndexedDbOrbitRepository } from './storage/IndexedDbOrbitRepository'
 import { ShuffleCards } from './features/reviews/ShuffleCards'
+import { MathText } from './features/math/MathText'
+import { addDerivativeCards } from './features/decks/derivatives'
 
 function App() {
   const repository = useMemo(() => new IndexedDbOrbitRepository(), [])
@@ -38,6 +40,7 @@ function App() {
   const [deckSettingsOpen, setDeckSettingsOpen] = useState(false)
   const [nextParentDeckId, setNextParentDeckId] = useState('')
   const periodicTableSeedStarted = useRef(false)
+  const initialLoad = useRef<Promise<Deck[]> | null>(null)
 
   const selectedDeck = decks.find((deck) => deck.id === selectedDeckId) ?? null
   const viewingCard = viewingCardIndex === null ? null : cards[viewingCardIndex] ?? null
@@ -92,7 +95,14 @@ function App() {
 
   useEffect(() => {
     let active = true
-    repository.listDecks()
+    initialLoad.current ??= (async () => {
+      if (!localStorage.getItem('orbit-derivatives-v1')) {
+        await addDerivativeCards(repository)
+        localStorage.setItem('orbit-derivatives-v1', 'done')
+      }
+      return repository.listDecks()
+    })()
+    initialLoad.current
       .then((result) => {
         if (!active) return
         setDecks(result)
@@ -447,7 +457,7 @@ function App() {
               {cards.map((card, index) => <article className="flashcard-row" key={card.id}>
                 <button className="card-open" onClick={() => { setViewingCardIndex(index); setViewerFlipped(false) }} aria-label={`View card ${index + 1}: ${card.content.prompt}`}>
                   <span className="card-index">{String(index + 1).padStart(2, '0')}</span>
-                  <span className="card-prompt">{card.content.prompt}</span>
+                  <span className="card-prompt"><MathText text={card.content.prompt} /></span>
                   <span className="card-view-hint">Open card</span>
                 </button>
                 <div className="card-actions">
@@ -473,6 +483,12 @@ function App() {
           <div className="modal-heading"><div><p className="eyebrow">BASIC FLASHCARD</p><h2>{editingCard ? 'Edit card' : 'New card'}</h2></div><button type="button" className="icon-button close-button" onClick={() => setCardEditorOpen(false)} aria-label="Close">×</button></div>
           <label>Front <textarea autoFocus value={cardPrompt} onChange={(event) => setCardPrompt(event.target.value)} placeholder="Write a question or prompt" required maxLength={2000} rows={4} /></label>
           <label>Back <textarea value={cardAnswer} onChange={(event) => setCardAnswer(event.target.value)} placeholder="Write the answer or explanation" required maxLength={5000} rows={5} /></label>
+          <p className="modal-footnote">Use $...$ for inline math or $$...$$ for display equations.</p>
+          {(cardPrompt || cardAnswer) && <div className="math-preview" aria-label="Card preview">
+            <strong>Preview</strong>
+            <div><MathText text={cardPrompt} /></div>
+            <div><MathText text={cardAnswer} /></div>
+          </div>}
           <p className="modal-footnote">This card has one shared identity across every deck it belongs to.</p>
           <div className="form-actions"><button type="button" className="button button-quiet" onClick={() => setCardEditorOpen(false)}>Cancel</button><button className="button button-primary" type="submit">{editingCard ? 'Save changes' : 'Create card'}</button></div>
         </form>
@@ -483,8 +499,8 @@ function App() {
           <header className="viewer-header"><div><span className="viewer-deck">{selectedDeck?.name}</span><span className="viewer-count">Card {viewingCardIndex + 1} of {cards.length}</span></div><button className="viewer-close" onClick={() => setViewingCardIndex(null)} aria-label="Close card viewer">×</button></header>
           <button className={`viewer-flip${viewerFlipped ? ' is-flipped' : ''}`} onClick={() => setViewerFlipped((flipped) => !flipped)} aria-label={viewerFlipped ? 'Show question' : 'Reveal answer'}>
             <span className="viewer-flip-inner">
-              <span className="viewer-face viewer-front" aria-hidden={viewerFlipped}><span className="viewer-face-label">QUESTION</span><span className="viewer-face-content">{viewingCard.content.prompt}</span><span className="viewer-face-hint">Click to reveal answer</span></span>
-              <span className="viewer-face viewer-back" aria-hidden={!viewerFlipped}><span className="viewer-face-label">ANSWER</span><span className="viewer-face-content">{viewingCard.content.answer}</span><span className="viewer-face-hint">Click to show question</span></span>
+              <span className="viewer-face viewer-front" aria-hidden={viewerFlipped}><span className="viewer-face-label">QUESTION</span><span className="viewer-face-content"><MathText text={viewingCard.content.prompt} /></span><span className="viewer-face-hint">Click to reveal answer</span></span>
+              <span className="viewer-face viewer-back" aria-hidden={!viewerFlipped}><span className="viewer-face-label">ANSWER</span><span className="viewer-face-content"><MathText text={viewingCard.content.answer} /></span><span className="viewer-face-hint">Click to show question</span></span>
             </span>
           </button>
           <footer className="viewer-footer"><button className="button button-secondary" onClick={() => { setViewingCardIndex((index) => Math.max(0, (index ?? 0) - 1)); setViewerFlipped(false) }} disabled={viewingCardIndex === 0}>Previous</button><button className="button button-quiet" onClick={() => { setViewingCardIndex(null); openCardEditor(viewingCard) }}>Edit card</button><button className="button button-secondary" onClick={() => { setViewingCardIndex((index) => Math.min(cards.length - 1, (index ?? 0) + 1)); setViewerFlipped(false) }} disabled={viewingCardIndex >= cards.length - 1}>Next</button></footer>

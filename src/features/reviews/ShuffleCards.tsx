@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FlashCard } from '../flashcards/FlashCard'
 import type { OrbitRepository } from '../../storage/OrbitRepository'
 import type { ReviewRating } from './model'
+import { MathText } from '../math/MathText'
 
 const RATINGS: { rating: ReviewRating; label: string }[] = [
   { rating: 'again', label: 'Couldn’t Remember' },
@@ -70,8 +71,8 @@ export function ShuffleCards({ cards, deckName, repository, onClose }: {
       {card ? <>
         <button className={`viewer-flip${flipped ? ' is-flipped' : ''}`} onClick={() => setFlipped((value) => !value)} aria-label={flipped ? 'Show question' : 'Reveal answer'}>
           <span className="viewer-flip-inner">
-            <span className="viewer-face viewer-front" aria-hidden={flipped}><span className="viewer-face-label">QUESTION</span><span className="viewer-face-content">{card.content.prompt}</span><span className="viewer-face-hint">Click to reveal answer</span></span>
-            <span className="viewer-face viewer-back" aria-hidden={!flipped}><span className="viewer-face-label">ANSWER</span><span className="viewer-face-content">{card.content.answer}</span><span className="viewer-face-hint">Click to show question</span></span>
+            <span className="viewer-face viewer-front" aria-hidden={flipped}><span className="viewer-face-label">QUESTION</span><span className="viewer-face-content"><MathText text={card.content.prompt} /></span><span className="viewer-face-hint">Click to reveal answer</span></span>
+            <span className="viewer-face viewer-back" aria-hidden={!flipped}><span className="viewer-face-label">ANSWER</span><span className="viewer-face-content"><MathText text={card.content.answer} /></span><span className="viewer-face-hint">Click to show question</span></span>
           </span>
         </button>
         {flipped && <div className="shuffle-ratings" aria-label="Rate your recall">{RATINGS.map(({ rating, label }) => <button key={rating} className="button button-secondary" disabled={saving} onClick={() => void rate(rating)}>{label}</button>)}</div>}

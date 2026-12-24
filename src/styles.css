@@ -357,3 +357,22 @@ button:focus-visible { outline: 2px solid #FFCB47; }
 @media (max-width: 600px) {
   .shuffle-ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.math-preview {
+  padding: 0.8rem;
+  border: 1px solid #B49082;
+  border-radius: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.math-preview > div {
+  margin-top: 0.5rem;
+}
+
+.math-display {
+  display: block;
+  overflow-x: auto;
+}
+
+.math-invalid {
+  text-decoration: underline dotted #98473E;
+}
