@@ -1,4 +1,5 @@
 export type ReviewRating = 'again' | 'hard' | 'good' | 'easy'
+import type { StoredFsrsCard } from './scheduler'
 
 /** Review history references the canonical card, never a deck membership. */
 export interface CardReviewEvent {
@@ -7,4 +8,5 @@ export interface CardReviewEvent {
   rating: ReviewRating
   reviewedAt: string
   nextReviewAt?: string
+  fsrs?: StoredFsrsCard
 }

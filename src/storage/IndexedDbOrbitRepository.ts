@@ -6,7 +6,7 @@ import type {
   DeckCategoryMembership,
 } from '../features/decks/model'
 import type { CardReviewEvent, ReviewRating } from '../features/reviews/model'
-import { scheduleFromReviews } from '../features/reviews/scheduler'
+import { initializeScheduler, scheduleReviews } from '../features/reviews/scheduler'
 import type { CreateCategoryInput, CreateDeckInput, OrbitRepository, UpdateCategoryInput } from './OrbitRepository'
 
 const DATABASE_VERSION = 1
@@ -275,6 +275,7 @@ export class IndexedDbOrbitRepository implements OrbitRepository {
   }
 
   async recordReview(cardId: string, rating: ReviewRating, reviewedAt = new Date().toISOString()): Promise<CardReviewEvent> {
+    await initializeScheduler()
     const event: CardReviewEvent = {
       id: crypto.randomUUID(),
       cardId,
@@ -286,10 +287,29 @@ export class IndexedDbOrbitRepository implements OrbitRepository {
       if (!card) throw new Error('Flashcard does not exist.')
       const reviews = transaction.objectStore('reviewEvents')
       const history = await requestResult<CardReviewEvent[]>(reviews.index('cardId').getAll(cardId))
-      event.nextReviewAt = scheduleFromReviews([...history, event]).dueAt ?? undefined
-      reviews.add(event)
+      const scheduled = await scheduleReviews([...history, event])
+      for (const review of scheduled) reviews.put(review)
+      Object.assign(event, scheduled.find((review) => review.id === event.id))
     })
     return event
+  }
+
+  async migrateReviewHistory(): Promise<void> {
+    await initializeScheduler()
+    await this.withTransaction(['reviewEvents'], 'readwrite', async (transaction) => {
+      const store = transaction.objectStore('reviewEvents')
+      const events = await requestResult<CardReviewEvent[]>(store.getAll())
+      const byCard = new Map<string, CardReviewEvent[]>()
+      for (const event of events) {
+        const history = byCard.get(event.cardId) ?? []
+        history.push(event)
+        byCard.set(event.cardId, history)
+      }
+      for (const history of byCard.values()) {
+        if (history.every((event) => event.fsrs?.model === 'FSRS-6')) continue
+        for (const event of await scheduleReviews(history)) store.put(event)
+      }
+    })
   }
 
   async listReviewEvents(cardId: string): Promise<CardReviewEvent[]> {

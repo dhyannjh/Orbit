@@ -86,6 +86,12 @@ function App() {
 
   useEffect(() => {
     let active = true
+    repository.migrateReviewHistory().catch((reason: unknown) => { if (active) setError(messageFrom(reason)) })
+    return () => { active = false }
+  }, [repository])
+
+  useEffect(() => {
+    let active = true
     repository.listDecks()
       .then((result) => {
         if (!active) return

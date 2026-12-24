@@ -46,4 +46,5 @@ export interface OrbitRepository {
 
   recordReview(cardId: string, rating: ReviewRating, reviewedAt?: string): Promise<CardReviewEvent>
   listReviewEvents(cardId: string): Promise<CardReviewEvent[]>
+  migrateReviewHistory(): Promise<void>
 }
